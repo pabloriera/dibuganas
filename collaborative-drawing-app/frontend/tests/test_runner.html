@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Frontend Tests - Collaborative Drawing</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background: #f5f5f5;
+        }
+        h1 {
+            color: #333;
+        }
+        .test-section {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .test-result {
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 4px;
+        }
+        .pass {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .fail {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background: #764ba2;
+        }
+        #results {
+            margin-top: 20px;
+        }
+        .summary {
+            font-size: 18px;
+            font-weight: bold;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>Frontend Unit Tests</h1>
+    
+    <div class="test-section">
+        <h2>Test Runner</h2>
+        <button onclick="runAllTests()">Run All Tests</button>
+        <div id="results"></div>
+    </div>
+
+    <!-- Load the application scripts -->
+    <script src="../static/js/canvas.js"></script>
+    <script src="../static/js/websocket.js"></script>
+    <script src="../static/js/ui.js"></script>
+
+    <script>
+        // Test Framework
+        class TestRunner {
+            constructor() {
+                this.results = [];
+            }
+
+            test(name, fn) {
+                try {
+                    fn();
+                    this.results.push({ name, status: 'pass', error: null });
+                } catch (error) {
+                    this.results.push({ name, status: 'fail', error: error.message });
+                }
+            }
+
+            assert(condition, message) {
+                if (!condition) {
+                    throw new Error(message || 'Assertion failed');
+                }
+            }
+
+            assertEqual(actual, expected, message) {
+                if (actual !== expected) {
+                    throw new Error(message || `Expected ${expected}, got ${actual}`);
+                }
+            }
+
+            assertArrayEqual(actual, expected, message) {
+                if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+                    throw new Error(message || `Arrays not equal`);
+                }
+            }
+
+            assertNotNull(value, message) {
+                if (value === null || value === undefined) {
+                    throw new Error(message || 'Value is null or undefined');
+                }
+            }
+
+            displayResults() {
+                const resultsDiv = document.getElementById('results');
+                const passed = this.results.filter(r => r.status === 'pass').length;
+                const failed = this.results.filter(r => r.status === 'fail').length;
+                
+                let html = `<div class="summary">
+                    Tests: ${this.results.length} | 
+                    Passed: ${passed} | 
+                    Failed: ${failed}
+                </div>`;
+
+                this.results.forEach(result => {
+                    const className = result.status === 'pass' ? 'pass' : 'fail';
+                    const icon = result.status === 'pass' ? '✓' : '✗';
+                    const errorMsg = result.error ? `<br><small>${result.error}</small>` : '';
+                    html += `<div class="test-result ${className}">
+                        ${icon} ${result.name}${errorMsg}
+                    </div>`;
+                });
+
+                resultsDiv.innerHTML = html;
+            }
+        }
+
+        // Canvas Manager Tests
+        function testCanvasManager(runner) {
+            // Create a canvas element for testing
+            const canvas = document.createElement('canvas');
+            canvas.id = 'test-canvas';
+            canvas.width = 800;
+            canvas.height = 600;
+            document.body.appendChild(canvas);
+
+            runner.test('CanvasManager: Initialization', () => {
+                const manager = new CanvasManager('test-canvas');
+                runner.assertNotNull(manager.canvas, 'Canvas should be initialized');
+                runner.assertNotNull(manager.ctx, 'Context should be initialized');
+                runner.assertEqual(manager.layers.length, 0, 'Should start with no layers');
+                runner.assertEqual(manager.mode, 'layer', 'Should start in layer mode');
+            });
+
+            runner.test('CanvasManager: Start new layer', () => {
+                const manager = new CanvasManager('test-canvas');
+                manager.startNewLayer();
+                runner.assertEqual(manager.isCreatingLayer, true, 'Should be creating layer');
+                runner.assertEqual(manager.newLayerPolygon.length, 0, 'New polygon should be empty');
+            });
+
+            runner.test('CanvasManager: Add polygon points', () => {
+                const manager = new CanvasManager('test-canvas');
+                manager.startNewLayer();
+                manager.newLayerPolygon.push({ x: 10, y: 10 });
+                manager.newLayerPolygon.push({ x: 20, y: 20 });
+                runner.assertEqual(manager.newLayerPolygon.length, 2, 'Should have 2 points');
+            });
+
+            runner.test('CanvasManager: Finish polygon with valid points', () => {
+                const manager = new CanvasManager('test-canvas');
+                manager.startNewLayer();
+                manager.newLayerPolygon.push({ x: 10, y: 10 });
+                manager.newLayerPolygon.push({ x: 20, y: 20 });
+                manager.newLayerPolygon.push({ x: 15, y: 30 });
+                
+                const layer = manager.finishNewLayer();
+                runner.assertNotNull(layer, 'Should return a layer');
+                runner.assertEqual(manager.layers.length, 1, 'Should have 1 layer');
+                runner.assertEqual(manager.isCreatingLayer, false, 'Should not be creating layer');
+            });
+
+            runner.test('CanvasManager: Point in polygon detection', () => {
+                const manager = new CanvasManager('test-canvas');
+                const polygon = [
+                    { x: 0, y: 0 },
+                    { x: 100, y: 0 },
+                    { x: 100, y: 100 },
+                    { x: 0, y: 100 }
+                ];
+                
+                runner.assert(manager.isPointInPolygon({ x: 50, y: 50 }, polygon), 'Point inside should return true');
+                runner.assert(!manager.isPointInPolygon({ x: 150, y: 150 }, polygon), 'Point outside should return false');
+            });
+
+            runner.test('CanvasManager: Select layer by index', () => {
+                const manager = new CanvasManager('test-canvas');
+                manager.layers = [
+                    { id: 'layer1', polygon: [], isVisible: true, drawingData: [] },
+                    { id: 'layer2', polygon: [], isVisible: true, drawingData: [] }
+                ];
+                
+                manager.selectLayerByIndex(1);
+                runner.assertEqual(manager.selectedLayer.id, 'layer2', 'Should select second layer');
+            });
+
+            runner.test('CanvasManager: Toggle layer visibility', () => {
+                const manager = new CanvasManager('test-canvas');
+                manager.layers = [
+                    { id: 'layer1', polygon: [], isVisible: true, drawingData: [] }
+                ];
+                
+                manager.toggleLayerVisibility(0);
+                runner.assertEqual(manager.layers[0].isVisible, false, 'Should toggle to invisible');
+                
+                manager.toggleLayerVisibility(0);
+                runner.assertEqual(manager.layers[0].isVisible, true, 'Should toggle to visible');
+            });
+
+            runner.test('CanvasManager: Load state', () => {
+                const manager = new CanvasManager('test-canvas');
+                const state = {
+                    layers: [
+                        { id: 'layer1', polygon: [{ x: 0, y: 0 }], isVisible: true, drawingData: [] },
+                        { id: 'layer2', polygon: [{ x: 10, y: 10 }], isVisible: false, drawingData: [] }
+                    ]
+                };
+                
+                manager.loadState(state);
+                runner.assertEqual(manager.layers.length, 2, 'Should load 2 layers');
+                runner.assertEqual(manager.layers[1].isVisible, false, 'Should preserve visibility state');
+            });
+
+            runner.test('CanvasManager: Brush settings', () => {
+                const manager = new CanvasManager('test-canvas');
+                manager.brushSize = 10;
+                manager.brushColor = '#FF0000';
+                
+                runner.assertEqual(manager.brushSize, 10, 'Brush size should be set');
+                runner.assertEqual(manager.brushColor, '#FF0000', 'Brush color should be set');
+            });
+
+            runner.test('CanvasManager: Eraser mode', () => {
+                const manager = new CanvasManager('test-canvas');
+                manager.isEraser = true;
+                
+                runner.assertEqual(manager.isEraser, true, 'Eraser should be enabled');
+            });
+
+            // Cleanup
+            document.body.removeChild(canvas);
+        }
+
+        // WebSocket Client Tests
+        function testWebSocketClient(runner) {
+            runner.test('WebSocketClient: Mock initialization', () => {
+                // Create a mock canvas manager
+                const mockCanvas = {
+                    layers: [],
+                    loadState: function() {}
+                };
+                
+                // Note: Can't test actual WebSocket without a server
+                // This test just verifies the class exists
+                runner.assertNotNull(WebSocketClient, 'WebSocketClient class should exist');
+            });
+
+            runner.test('WebSocketClient: Has required methods', () => {
+                runner.assertNotNull(WebSocketClient.prototype.connect, 'Should have connect method');
+                runner.assertNotNull(WebSocketClient.prototype.sendMessage, 'Should have sendMessage method');
+                runner.assertNotNull(WebSocketClient.prototype.handleMessage, 'Should have handleMessage method');
+                runner.assertNotNull(WebSocketClient.prototype.disconnect, 'Should have disconnect method');
+            });
+        }
+
+        // Utility Functions Tests
+        function testUtilityFunctions(runner) {
+            runner.test('RGB to Hex conversion (if exposed)', () => {
+                // This would test the rgbToHex function if it were exported
+                // For now, we just ensure it exists in UIManager
+                runner.assertNotNull(UIManager, 'UIManager class should exist');
+            });
+
+            runner.test('Point distance calculation', () => {
+                const p1 = { x: 0, y: 0 };
+                const p2 = { x: 3, y: 4 };
+                const dist = Math.sqrt(Math.pow(p2.x - p1.x, 2) + Math.pow(p2.y - p1.y, 2));
+                runner.assertEqual(dist, 5, 'Distance should be 5');
+            });
+        }
+
+        // Integration Tests
+        function testIntegration(runner) {
+            const canvas = document.createElement('canvas');
+            canvas.id = 'test-canvas-integration';
+            canvas.width = 800;
+            canvas.height = 600;
+            document.body.appendChild(canvas);
+
+            runner.test('Integration: Create layer and draw', () => {
+                const manager = new CanvasManager('test-canvas-integration');
+                
+                // Create a layer
+                manager.startNewLayer();
+                manager.newLayerPolygon.push({ x: 10, y: 10 });
+                manager.newLayerPolygon.push({ x: 100, y: 10 });
+                manager.newLayerPolygon.push({ x: 100, y: 100 });
+                manager.newLayerPolygon.push({ x: 10, y: 100 });
+                const layer = manager.finishNewLayer();
+                
+                runner.assertNotNull(layer, 'Layer should be created');
+                runner.assertEqual(manager.layers.length, 1, 'Should have 1 layer');
+                
+                // Switch to draw mode
+                manager.mode = 'draw';
+                manager.brushColor = '#FF0000';
+                manager.brushSize = 5;
+                
+                runner.assertEqual(manager.mode, 'draw', 'Should be in draw mode');
+                runner.assertEqual(manager.brushColor, '#FF0000', 'Brush color should be set');
+            });
+
+            runner.test('Integration: Multiple layers management', () => {
+                const manager = new CanvasManager('test-canvas-integration');
+                
+                // Create multiple layers
+                for (let i = 0; i < 3; i++) {
+                    manager.startNewLayer();
+                    manager.newLayerPolygon.push({ x: i * 10, y: i * 10 });
+                    manager.newLayerPolygon.push({ x: (i + 1) * 10, y: i * 10 });
+                    manager.newLayerPolygon.push({ x: (i + 1) * 10, y: (i + 1) * 10 });
+                    manager.finishNewLayer();
+                }
+                
+                runner.assertEqual(manager.layers.length, 3, 'Should have 3 layers');
+                
+                // Toggle visibility
+                manager.toggleLayerVisibility(1);
+                runner.assertEqual(manager.layers[1].isVisible, false, 'Second layer should be hidden');
+                
+                // Select layer
+                manager.selectLayerByIndex(2);
+                runner.assertEqual(manager.selectedLayer.id, manager.layers[2].id, 'Third layer should be selected');
+            });
+
+            document.body.removeChild(canvas);
+        }
+
+        // Run all tests
+        function runAllTests() {
+            const runner = new TestRunner();
+            
+            console.log('Running Canvas Manager tests...');
+            testCanvasManager(runner);
+            
+            console.log('Running WebSocket Client tests...');
+            testWebSocketClient(runner);
+            
+            console.log('Running Utility Functions tests...');
+            testUtilityFunctions(runner);
+            
+            console.log('Running Integration tests...');
+            testIntegration(runner);
+            
+            runner.displayResults();
+        }
+
+        // Auto-run tests on load
+        window.addEventListener('load', () => {
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = '<div class="info">Click "Run All Tests" to start testing</div>';
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+{
+  "id": "integration-reconnect",
+  "layers": [
+    {
+      "id": "persistent-layer",
+      "polygon": [
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ]
+      ]
+    },
+    {
+      "id": "persistent-layer",
+      "polygon": [
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ]
+      ]
+    },
+    {
+      "id": "persistent-layer",
+      "polygon": [
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ]
+      ]
+    },
+    {
+      "id": "persistent-layer",
+      "polygon": [
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ]
+      ]
+    }
+  ],
+  "created_at": null,
+  "updated_at": "2025-10-05T22:50:06.848016"
+}

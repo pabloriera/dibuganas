@@ -1,0 +1,52 @@
+{
+  "id": "integration-workflow",
+  "layers": [
+    {
+      "id": "workflow-layer-0",
+      "polygon": []
+    },
+    {
+      "id": "workflow-layer-1",
+      "polygon": [
+        [
+          50,
+          50
+        ],
+        [
+          60,
+          60
+        ],
+        [
+          70,
+          70
+        ]
+      ]
+    },
+    {
+      "id": "workflow-layer-0",
+      "polygon": []
+    },
+    {
+      "id": "workflow-layer-1",
+      "polygon": []
+    },
+    {
+      "id": "workflow-layer-0",
+      "polygon": []
+    },
+    {
+      "id": "workflow-layer-1",
+      "polygon": []
+    },
+    {
+      "id": "workflow-layer-0",
+      "polygon": []
+    },
+    {
+      "id": "workflow-layer-1",
+      "polygon": []
+    }
+  ],
+  "created_at": null,
+  "updated_at": "2025-10-05T22:50:06.849457"
+}

@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+websockets
+
+# Testing dependencies
+pytest>=7.4.0
+pytest-asyncio>=0.21.0
+httpx>=0.24.0  # For TestClient
+requests>=2.31.0  # For integration tests
+websocket-client>=1.6.0  # For WebSocket integration tests
